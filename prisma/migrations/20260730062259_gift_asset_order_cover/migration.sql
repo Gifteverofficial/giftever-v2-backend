@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "GiftAsset" ADD COLUMN     "displayOrder" INTEGER NOT NULL DEFAULT 0,
+ADD COLUMN     "isCover" BOOLEAN NOT NULL DEFAULT false;

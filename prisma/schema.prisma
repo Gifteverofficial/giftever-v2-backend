@@ -1,0 +1,391 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  USER
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+  PENDING_VERIFICATION
+}
+
+model User {
+  id String @id @default(cuid())
+
+  email    String  @unique
+  phone    String? @unique
+  password String
+
+  firstName String
+  lastName  String?
+  avatarUrl String?
+
+  role   UserRole   @default(USER)
+  status UserStatus @default(PENDING_VERIFICATION)
+
+  isVerified Boolean @default(false)
+
+  lastLoginAt     DateTime?
+  emailVerifiedAt DateTime?
+  phoneVerifiedAt DateTime?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  addresses        Address[]
+  refreshSessions  RefreshSession[]
+  otpVerifications OtpVerification[]
+  giftProjects     GiftProject[]
+  coupons          Coupon[]
+  reviews          Review[]
+
+  @@index([role])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Address {
+  id String @id @default(cuid())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  fullName String
+  phone    String
+
+  label        String?
+  addressLine1 String
+  addressLine2 String?
+
+  city       String
+  state      String
+  country    String
+  postalCode String
+
+  isDefault Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([postalCode])
+}
+
+enum SessionStatus {
+  ACTIVE
+  REVOKED
+  EXPIRED
+}
+
+enum OtpType {
+  EMAIL_VERIFICATION
+  PHONE_VERIFICATION
+  PASSWORD_RESET
+  LOGIN
+}
+
+model RefreshSession {
+  id String @id @default(cuid())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  refreshToken String        @unique
+  status       SessionStatus @default(ACTIVE)
+
+  ipAddress String?
+  userAgent String?
+
+  expiresAt DateTime
+  revokedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([refreshToken])
+  @@index([expiresAt])
+}
+
+model OtpVerification {
+  id String @id @default(cuid())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  code String
+  type OtpType
+
+  attempts Int @default(0)
+
+  expiresAt  DateTime
+  verifiedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+enum ProductType {
+  CLASSIC
+  ROYAL
+  LUXURY
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+enum ProductCategory {
+  BIRTHDAY
+  ANNIVERSARY
+  PROPOSAL
+  WEDDING
+  FRIENDSHIP
+  CHRISTMAS
+  DIWALI
+  FAREWELL
+  GRADUATION
+  CORPORATE
+}
+
+enum ProductVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+model Product {
+  id String @id @default(cuid())
+
+  name String
+  slug String @unique
+
+  shortDescription String?
+  description      String?
+
+  category ProductCategory
+  type     ProductType
+
+  status     ProductStatus     @default(DRAFT)
+  visibility ProductVisibility @default(PUBLIC)
+
+  price        Decimal  @db.Decimal(10, 2)
+  comparePrice Decimal? @db.Decimal(10, 2)
+
+  thumbnail        String?
+  themeColor       String?
+  estimatedMinutes Int?
+  badge            String?
+  featured         Boolean       @default(false)
+  displayOrder     Int           @default(0)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  deletedAt        DateTime?
+  giftProjects     GiftProject[]
+  reviews          Review[]
+
+  @@index([slug])
+  @@index([category])
+  @@index([type])
+  @@index([status])
+}
+
+enum GiftProjectStatus {
+  DRAFT
+  PENDING_PAYMENT
+  PAID
+  PROCESSING
+  COMPLETED
+  CANCELLED
+}
+
+enum GiftAssetType {
+  IMAGE
+  MUSIC
+  VIDEO
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum PaymentProvider {
+  RAZORPAY
+}
+
+enum CouponType {
+  PERCENTAGE
+  FIXED_AMOUNT
+}
+
+enum CouponSource {
+  ADMIN
+  REVIEW_REWARD
+  REFERRAL
+  FESTIVAL
+  WELCOME
+}
+
+model GiftProject {
+  id String @id @default(cuid())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+
+  senderName   String
+  receiverName String
+
+  title       String?
+  message     String?
+  theme       String?
+  entryStyle  String?
+  endingStyle String?
+  music       String?
+  shareSlug   String  @unique
+
+  status GiftProjectStatus @default(DRAFT)
+
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  deletedAt DateTime?
+  assets    GiftAsset[]
+  payment   Payment?
+  review    Review?
+
+  @@index([userId])
+  @@index([productId])
+  @@index([shareSlug])
+  @@index([status])
+}
+
+model GiftAsset {
+  id String @id @default(cuid())
+
+  giftProjectId String
+  giftProject   GiftProject @relation(fields: [giftProjectId], references: [id], onDelete: Cascade)
+
+  type GiftAssetType
+
+  fileName     String
+  fileUrl      String
+  displayOrder Int    @default(0)
+
+  isCover   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([giftProjectId])
+  @@index([type])
+}
+
+model Payment {
+  id String @id @default(cuid())
+
+  giftProjectId String      @unique
+  giftProject   GiftProject @relation(fields: [giftProjectId], references: [id], onDelete: Cascade)
+
+  provider PaymentProvider @default(RAZORPAY)
+  status   PaymentStatus   @default(PENDING)
+
+  amount   Decimal @db.Decimal(10, 2)
+  currency String  @default("INR")
+
+  razorpayOrderId   String? @unique
+  razorpayPaymentId String? @unique
+  razorpaySignature String?
+
+  paidAt        DateTime?
+  failureReason String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+}
+
+model Coupon {
+  id String @id @default(cuid())
+
+  code String @unique
+
+  type   CouponType
+  source CouponSource
+
+  value Decimal @db.Decimal(10, 2)
+
+  minimumOrderValue Decimal? @db.Decimal(10, 2)
+  maximumDiscount   Decimal? @db.Decimal(10, 2)
+
+  usageLimit Int?
+  usedCount  Int  @default(0)
+
+  isActive Boolean @default(true)
+
+  startsAt  DateTime?
+  expiresAt DateTime?
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([code])
+  @@index([isActive])
+  @@index([expiresAt])
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Review {
+  id String @id @default(cuid())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  giftProjectId String?      @unique
+  giftProject   GiftProject? @relation(fields: [giftProjectId], references: [id], onDelete: SetNull)
+
+  rating  Int
+  comment String?
+
+  status ReviewStatus @default(PENDING)
+
+  isVerified Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([productId])
+  @@index([rating])
+  @@index([status])
+}
